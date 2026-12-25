@@ -81,6 +81,9 @@ class LoadDriverWaitTest(unittest.TestCase):
     def probes(self):
         return [l for l in self.keyctl_log.read_text().splitlines() if l.startswith('padd trusted aurora-sep-check')]
 
+    def loads(self):
+        return [l for l in self.keyctl_log.read_text().splitlines() if l.startswith('padd trusted aurora-sep-load-check')]
+
     def run_load_driver(self):
         start = time.monotonic()
         done = subprocess.run(['sh', str(LOAD_DRIVER)], env=self.env, capture_output=True,
@@ -159,6 +162,33 @@ class LoadDriverWaitTest(unittest.TestCase):
         self.assertGreaterEqual(took, 1)
         self.assertIn('trusted keys work after', done.stderr)
         self.assertEqual(len(self.probes()), 1)
+
+    def test_a_seal_the_kernel_unsealed_is_not_loaded_again(self):
+        # diag/trusted "ready": the seal already unsealed its new key.
+        self.diag(keystore='open', keybag='present', trusted='ready')
+        self.stub('keyctl', KEYCTL_WORKS)
+        done, _ = self.run_load_driver()
+        self.assertIn('trusted keys work after', done.stderr)
+        self.assertEqual(len(self.probes()), 1)
+        self.assertEqual(self.loads(), [])
+
+    def test_a_seal_without_the_kernels_word_is_loaded_back(self):
+        # No diag/trusted (an older kernel), or not "ready" after the seal.
+        for trusted in ({}, {'trusted': 'unknown'}, {'trusted': 'refused -8'}):
+            with self.subTest(trusted):
+                self.keyctl_log.write_text('')
+                self.diag(keystore='open', keybag='present', **trusted)
+                self.stub('keyctl', KEYCTL_WORKS)
+                done, _ = self.run_load_driver()
+                self.assertIn('trusted keys work after', done.stderr)
+                self.assertEqual(len(self.loads()), 1)
+
+    def test_a_failed_seal_fails_whatever_diag_trusted_says(self):
+        # "ready" may be left from an unseal earlier in this boot.
+        self.diag(keystore='open', keybag='present', trusted='ready')
+        done, _ = self.run_load_driver()
+        self.assertEqual(done.returncode, 1)
+        self.assertIn('did not seal and unseal', done.stderr)
 
     def test_a_timeout_that_is_not_whole_seconds_is_refused(self):
         self.env['AURORA_SEP_READY_TIMEOUT'] = '1.5'

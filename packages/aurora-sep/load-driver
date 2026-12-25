@@ -133,14 +133,21 @@ if [ "$keystore" = closed ]; then
     exit 1
 fi
 
-# Seal a new trusted key and load it back. The first call waits in the
+# Seal a new trusted key and make sure it unseals. The first call waits in the
 # kernel for the rest of the bring-up (on a kernel without diag/keystore, for
 # all of it), and after that the driver's answer is final for this boot: a
 # retry gets the same one.
+#
+# A kernel with diag/trusted unseals every new key before the seal returns, and
+# "ready" there says that this worked. Loading the key back would only do the
+# same unseal again, and keep every service that starts meanwhile waiting for
+# key_construction_mutex a second time. Other kernels get the load.
 probe() {
     key_id=$(printf 'new 32' | keyctl padd trusted aurora-sep-check @s 2>/dev/null) || return 1
     ok=1
-    if keyctl pipe "$key_id" >"$work/sealed"; then
+    if [ "$(diag_attr trusted)" = ready ]; then
+        ok=0
+    elif keyctl pipe "$key_id" >"$work/sealed"; then
         { printf 'load '; tr -d '\n\r ' <"$work/sealed"; } >"$work/load"
         if loaded_id=$(keyctl padd trusted aurora-sep-load-check @s <"$work/load" 2>/dev/null); then
             ok=0
