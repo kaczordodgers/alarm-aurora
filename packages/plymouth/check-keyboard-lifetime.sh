@@ -47,8 +47,13 @@ for object in "$build/src/plugins/splash/script/script.so.p/"*.o; do
 done
 ${CC:-cc} "${common[@]}" -I"$src/src/plugins/splash/script" -I"$build/src/plugins/splash/script" \
     "$tests/test-script-keyboard.c" "${objects[@]}" -o "$work/test-script" "${libs[@]}"
+# The displays are part of the test; labels load from the private plugin path.
+${CC:-cc} "${common[@]}" -I"$src/src/plugins/splash/script" \
+    "$tests/test-script-display-removal.c" "$src/src/libply-splash-graphics/ply-label.c" \
+    "${objects[@]}" -o "$work/test-display-removal" "${libs[@]}"
 if [[ ${KEYBOARD_TEST_CASE:-all} != removal ]]; then
     "$work/test-script" "$work/query.script"
+    timeout 60s "$work/test-display-removal"
 fi
 [[ ${KEYBOARD_TEST_CASE:-all} != script ]] || exit 0
 # -displayfd selects an unused display number, including concurrent builds.

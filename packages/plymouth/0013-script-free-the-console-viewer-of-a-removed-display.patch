@@ -1,0 +1,36 @@
+From: kaczordodgers <336236323+kaczordodgers@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 17:45:00 +0100
+Subject: [PATCH] script: Free the console viewer of a removed display
+
+script_lib_sprite_pixel_display_removed() only takes the display off its
+list. The display's console viewer stays alive and keeps a pointer to the
+pixel display, which the device manager frees right after. If the boot
+messages are shown and an update of them is queued, the timeout then uses
+the freed pixel display.
+
+Free the viewer, clear the draw handler and free the display, as two-step
+and fade-throbber do when a pixel display is removed.
+
+ply_console_viewer_free() has to cancel its queued update for this
+(upstream commit 86c3ddf6f29a).
+
+Signed-off-by: kaczordodgers <336236323+kaczordodgers@users.noreply.github.com>
+---
+ src/plugins/splash/script/script-lib-sprite.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src/plugins/splash/script/script-lib-sprite.c b/src/plugins/splash/script/script-lib-sprite.c
+index a269ee13..6c94e1dd 100644
+--- a/src/plugins/splash/script/script-lib-sprite.c
++++ b/src/plugins/splash/script/script-lib-sprite.c
+@@ -782,7 +782,10 @@ void script_lib_sprite_pixel_display_removed (script_lib_sprite_data_t *data,
+                 display = ply_list_node_get_data (node);
+ 
+                 if (display->pixel_display == pixel_display) {
++                        ply_console_viewer_free (display->console_viewer);
++                        ply_pixel_display_set_draw_handler (pixel_display, NULL, NULL);
+                         ply_list_remove_node (data->displays, node);
++                        free (display);
+                         update = true;
+                 }
+                 node = next_node;

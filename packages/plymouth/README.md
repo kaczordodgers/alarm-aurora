@@ -106,3 +106,13 @@ rectangles Plymouth copied to `drmModeDirtyFB()` instead of the whole
 buffer, so simpledrm no longer copies the whole boot framebuffer for every
 spinner frame (J616s: 18 ms -> 0.55 ms of plymouthd CPU per frame).
 `test-drm-damage.c` runs in `check()` against a mocked DRM device.
+
+## Script display removal
+
+`0013-script-free-the-console-viewer-of-a-removed-display.patch` makes the
+script splash free the boot message view of a display that goes away, as
+when simpledrm is replaced by appledrm. Without it, a queued message update
+draws to the freed display if the messages are shown (Esc). It needs `0008`,
+which cancels that update when the view is freed. `check-keyboard-lifetime.sh`
+runs `test-script-display-removal.c` against the just-built script plugin.
+Retire the patch when the tag includes an equivalent fix.

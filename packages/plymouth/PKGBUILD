@@ -6,7 +6,7 @@
 
 pkgname=plymouth
 pkgver=26.134.222
-pkgrel=10
+pkgrel=11
 pkgdesc='Graphical boot splash screen'
 arch=(aarch64)
 url='https://www.freedesktop.org/wiki/Software/Plymouth/'
@@ -72,6 +72,8 @@ source=(
   0010-ply-boot-client-validate-reply-sizes-for-both-answer-types.patch
   0011-ply-boot-server-drop-connections-that-send-partial-requests.patch
   0012-ply-boot-server-NUL-terminate-request-arguments-and-guard-NULL-derefs.patch
+  0013-script-free-the-console-viewer-of-a-removed-display.patch
+  test-script-display-removal.c
 )
 b2sums=(
   5130dbb16d4634915b7f68542b6c29d664bd8c26f4508adf536833e93f2c78aee287208e88dc3bcf8298979c6f9811657ab5a30c1563b1e5307b7e886b6bffa2
@@ -80,6 +82,8 @@ b2sums=(
   2e3734330e200fa45e87c37084572ed22ccf1d8fc1e921e1b5b336bbaa508a9b7fc1f4ee7daed01feeacbadf3778312fd9f636092e610c4ed84a337f29168be6
   15b3dd628ac05659f0ea7128b873a00263aa45ef8964a2bd985c3c9bcd8df86dfcd204fd572a68cfae0d2087b4ae46224a2799e23dee1cb25fc59dbebfae22ee
   5ab47942d222c311b495d056f24bdd9d08438162fef1ca6e51982fc00018acbf0c31e4c61164b40950fe2511e17ba2a4635894d145d83a9b349e5a8a83f8c026
+  SKIP
+  SKIP
   SKIP
   SKIP
   SKIP
@@ -114,7 +118,7 @@ sha256sums=(
   d91afcdfd4cfa7ea433296cfb90336cfc1ab108a880ff5e1db8d973490cf67ab
   322319d0159bb844dc7b2310879f43fb7e180cacffd482be283d432ef16d2b3d
   15796339bf108427e6200e76a21d2be3145849b6492c766cc1a82b7679b5f774
-  67fb773a7762be6ee600f2ebbd94b806c9f8ac2cd45294cbf6dda699f5fa5c4a
+  cb43bdc4c303a3438c615c51226ebb4e7dc1ccf84ab93d11d35d349f8a6c2b85
   f5b437538d957b150c85dda1077f931ca7e69913377164494d58fa85904bdec6
   d27ecd03811ed635a0cdd0d0f9721861ac02acc93eee7689d643b9b9397bf94e
   286d170d3ad3b7cd315a4425a642747551c9a1a72d195d938f0e3fa6d9ca85ad
@@ -130,6 +134,8 @@ sha256sums=(
   a219dbc96a01969ba3bf154d7bbf081348a5a2a2594c93c7f72c537a771714bc
   acd94a7294d80c56a16c067bcb7a92b90ee503bef3adb7fb180b720cbc24638c
   81d2ad22fb453b50ada2c1c1e2b42a7dfc5b1fe294ecbc5b472c73ab2f631d9b
+  ab4ad967cc47c5548eed9e49b4a3c580d3affd1614209b0032883bbb762a3687
+  e24edc20794cbd0c448302898c290ae963ec0f21e1ca632d533f141a9aabeff0
 )
 
 prepare() {
@@ -173,6 +179,10 @@ prepare() {
   patch -Np1 -i "$srcdir/0010-ply-boot-client-validate-reply-sizes-for-both-answer-types.patch"
   patch -Np1 -i "$srcdir/0011-ply-boot-server-drop-connections-that-send-partial-requests.patch"
   patch -Np1 -i "$srcdir/0012-ply-boot-server-NUL-terminate-request-arguments-and-guard-NULL-derefs.patch"
+
+  # The script splash keeps the boot message view of a removed display, which
+  # then draws to freed memory. Needs 0008, which cancels the view's timeout.
+  patch -Np1 -i "$srcdir/0013-script-free-the-console-viewer-of-a-removed-display.patch"
 
   # Use mkinitcpio to update initrd
   sed -i 's/^dracut -f$/mkinitcpio -P/' scripts/plymouth-update-initrd
