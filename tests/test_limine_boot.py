@@ -385,6 +385,19 @@ remember_last_entry: no
         self.assertNotIn('protocol: efi', conf)
         self.assertNotIn('dtb_path', conf)
 
+    def test_readme_command_turns_user4k_off_on_a_native_install(self):
+        write(self.esp / 'Aurora/limine/state', 'native\n')
+        self.update()
+        self.assertIn(' user4k=on ', (self.esp / 'limine.conf').read_text())
+        self.grub.write_text(self.grub.read_text().replace('console=tty0"', 'console=tty0 user4k=off"'))
+        readme = (ROOT / 'README.md').read_text()
+        command = re.search(r'add `user4k=off` to [^;]*?, run `sudo ([^`]+)`', readme)[1]
+        self.assertEqual(command, '/usr/lib/aurora/aurora-limine-update')
+        run([str(BOOT / Path(command).name)], self.env)
+        conf = (self.esp / 'limine.conf').read_text()
+        self.assertIn('user4k=off', conf)
+        self.assertNotIn('user4k=on', conf)
+
     def ctxr(self, *compatible, monitor_free=True):
         """A native install, aura monitor-free or not, on a Mac with these root compatibles (none: no devicetree)."""
         self.grub_efi.unlink()
