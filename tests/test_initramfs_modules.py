@@ -77,7 +77,11 @@ class InitramfsModuleTests(unittest.TestCase):
     def test_rebuild_hooks_skip_systems_without_presets(self):
         # Omarchy's limine-mkinitcpio has no /etc/mkinitcpio.d presets; a bare
         # `mkinitcpio -P` there prints "No presets found" and fails the hook.
-        for hook_file in (BOOT/'aurora-boot.hook', ROOT/'packages/aurora-firmware/aurora-firmware.hook'):
+        for hook_file in (
+            BOOT/'aurora-boot.hook',
+            ROOT/'packages/aurora-firmware/aurora-firmware.hook',
+            ROOT/'packages/aurora-audio/aurora-audio.hook',
+        ):
             with self.subTest(hook=hook_file.name):
                 exec_line = next(l for l in hook_file.read_text().splitlines() if l.startswith('Exec = '))
                 self.assertEqual(exec_line, GUARDED_EXEC)
