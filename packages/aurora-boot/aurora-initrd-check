@@ -6,7 +6,8 @@ Checks every critical Apple Silicon boot module (NVMe + keyboard) that exists
 as a loadable module under /usr/lib/modules/<kver>:
   1. Present inside the initrd under usr/lib/modules/<kver>/ or lib/modules/<kver>/.
   2. Decompressed bytes match the installed module in /usr/lib/modules/<kver>/.
-  3. If signed, the module's signing key ID (modinfo -F sig_key) is embedded in
+  3. If signed and the kernel's own (under kernel/, so no DKMS build), the
+     module's signing key ID (modinfo -F sig_key) is embedded in
      the (decompressed) kernel image, proving the initrd and vmlinuz came from
      the same kernel build (same BTF / module signing key).
 
@@ -198,6 +199,15 @@ def _find_installed_modules(modules_dir: Path, targets: tuple[str, ...]) -> dict
     found: dict[str, Path] = {}
     if not modules_dir.is_dir():
         return found
+    # A DKMS build can stand beside the kernel's own file. depmod lists the one that is loaded,
+    # and initramfs generators pack that one.
+    dep = modules_dir / "modules.dep"
+    if dep.is_file():
+        for line in dep.read_text().splitlines():
+            path = modules_dir / line.partition(":")[0]
+            mod = _norm_mod(path.name)
+            if mod in wanted and path.is_file():
+                found[mod] = path
     for root, _, files in os.walk(modules_dir):
         for fname in files:
             if ".ko" not in fname:
@@ -259,6 +269,8 @@ def check_pair(kver: str, vmlinuz: Path, initrd: Path, modules_dir: Path, target
             vm = _modinfo_field(in_ko, td, f"{mod}.ko", "vermagic")
             if vm and not vm.startswith(f"{kver} "):
                 errors.append(f"{mod} in {initrd} has vermagic {vm.split()[0]!r}, expected {kver!r}")
+            if not disk_path.is_relative_to(modules_dir / "kernel"):
+                continue  # DKMS signs with a key of its own
             sk = _modinfo_field(in_ko, td, f"{mod}.ko", "sig_key")
             if sk:
                 try:
