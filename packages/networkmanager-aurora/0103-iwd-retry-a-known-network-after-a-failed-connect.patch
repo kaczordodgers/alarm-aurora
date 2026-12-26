@@ -16,8 +16,9 @@ prompt, or in no-secrets without an agent. IWD does not ask again after a
 failed SAE exchange or when the driver offloads the handshake, so the last
 retry still reports no-secrets and blocks, but only if the connection has
 never worked. One that has worked before keeps supplicant-failed: NMPolicy
-tries it again after its 5 minute pause. Connections started by the user
-behave as before.
+tries it again after its 5 minute pause. 802.1X connections still block,
+because repeated logins with an old password can lock the account.
+Connections started by the user behave as before.
 
 Also let a zero timestamp not hold back a network IWD knows.
 
@@ -47,7 +48,7 @@ https://gitlab.freedesktop.org/NetworkManager/NetworkManager/-/issues/2098
              return FALSE;
      }
  
-@@ -1613,6 +1615,38 @@
+@@ -1613,6 +1615,39 @@
                                                         nm_utils_user_data_pack(self, invocation));
  }
  
@@ -59,6 +60,7 @@ https://gitlab.freedesktop.org/NetworkManager/NetworkManager/-/issues/2098
 + * the handshake), so blame the secrets when the last retry fails as well.  That
 + * blocks autoconnect until the next sleep or restart, so not for a connection
 + * that has worked before: NMPolicy tries that one again after its usual pause.
++ * 802.1X still stops: endless logins with an old password can lock the account.
 + */
 +static gboolean
 +connect_failure_can_retry(NMDeviceIwd *self, NMConnection *connection)
@@ -76,7 +78,7 @@ https://gitlab.freedesktop.org/NetworkManager/NetworkManager/-/issues/2098
 +        return FALSE;
 +
 +    nm_settings_connection_get_timestamp(sett_conn, &timestamp);
-+    return timestamp != 0
++    return (timestamp != 0 && !nm_connection_get_setting_802_1x(connection))
 +           || nm_manager_devcon_autoconnect_retries_get(nm_device_get_manager(device),
 +                                                        device,
 +                                                        sett_conn)
@@ -86,7 +88,7 @@ https://gitlab.freedesktop.org/NetworkManager/NetworkManager/-/issues/2098
  static void
  network_connect_cb(GObject *source, GAsyncResult *res, gpointer user_data)
  {
-@@ -1659,7 +1693,8 @@
+@@ -1659,7 +1694,8 @@
  
          if (nm_streq0(dbus_error, "net.connman.iwd.Failed")) {
              /* If secrets were wrong, we'd be getting a net.connman.iwd.Failed */
@@ -96,7 +98,7 @@ https://gitlab.freedesktop.org/NetworkManager/NetworkManager/-/issues/2098
          } else if (nm_streq0(dbus_error, "net.connman.iwd.Aborted") && priv->secrets_failed) {
              /* If agent call was cancelled we'd be getting a net.connman.iwd.Aborted */
              reason = NM_DEVICE_STATE_REASON_NO_SECRETS;
-@@ -2497,7 +2532,8 @@
+@@ -2497,7 +2533,8 @@
              goto out_fail;
          }
  
@@ -106,7 +108,7 @@ https://gitlab.freedesktop.org/NetworkManager/NetworkManager/-/issues/2098
  
          if (nm_wifi_ap_get_fake(ap)) {
              gs_free char *ssid = NULL;
-@@ -3491,6 +3527,8 @@
+@@ -3491,6 +3528,8 @@
          /* Otherwise handle as usual */
      }
  
