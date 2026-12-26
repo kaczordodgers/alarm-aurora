@@ -21,7 +21,7 @@
 # fixes it needs; fedora-aurora's ffmpeg carries the same patches. V4L2
 # mem2mem is enabled explicitly, so configure fails instead of building
 # without it.
-# pkgrel 4.1 sorts above ALARM's 4 and [aurora] precedes [extra] in
+# pkgrel 4.2 sorts above ALARM's 4 and [aurora] precedes [extra] in
 # pacman.conf, so pacman keeps this build even after ALARM rebuilds FFmpeg;
 # rebuild it here when ALARM moves (a new release or a library soname).
 # libx265.so is uncommented in package() so makepkg records the x265 soname
@@ -33,7 +33,7 @@
 
 pkgname=ffmpeg
 pkgver=9.1
-pkgrel=4.1
+pkgrel=4.2
 epoch=2
 pkgdesc='Complete solution to record, convert and stream audio and video'
 arch=(aarch64)
@@ -152,6 +152,10 @@ source=(
   ffmpeg-first-packet-headers.patch
   ffmpeg-v4l2-early-eof.patch
   ffmpeg-v4l2-output-color.patch
+  # FFmpeg master (2930b1efebf3, 2b2436370730, d48459f0f7c0): AV1 whose picture grows, on a hardware decoder
+  ffmpeg-av1dec-move-frame-unref.patch
+  ffmpeg-av1dec-drop-old-references.patch
+  ffmpeg-av1dec-larger-frame-size.patch
 )
 b2sums=('e1aaa1362a3c5bdc4db84bae74d5df76c30f78cfe2be44bd210f0891deb5816a25be1fe9b2a945dfa46b7776d943a544930b3831fd2bc3505d8f69673ecd5349'
         'e5f7b79f7731be9ee5a7280a9221fb531ac5a2d9820fc5870b68b0eabea667dfbe8f39f41c1e1763a4c84982896afaa54c81ff57847d203b70afafd726689e5d'
@@ -162,7 +166,10 @@ b2sums=('e1aaa1362a3c5bdc4db84bae74d5df76c30f78cfe2be44bd210f0891deb5816a25be1fe
         'cc36b21080ab5bb651c79838561b47a5a3f6b27950098650ba2fa1e7429eaa73a587597630460a500bb1c97e5b8cc6c24cb50d43b9bc4f414e51829d8c6afaab'
         '6f5145a48aaf78e9e40cf9b292d4562ca44e712e2d511f02b093f68fe4a548e649da50cd044bf98c6efac0f028e98709d874bb5302cfb52597661191228851ec'
         '79b629a022dc485f27745f67a777ea42c813d1efa66d46807500361a1777e94962ab41817c48b245633130e94bf404d718d950e6dd503073ce45a15e8c3b4fad'
-        '095d91e2569942796a9830d50837198f06790e0804e1d9c2cea6f371b6196587d0004c7b13a421591aa7d88109be0f05d734e7864b16aac6b9f625d11a5a5464')
+        '095d91e2569942796a9830d50837198f06790e0804e1d9c2cea6f371b6196587d0004c7b13a421591aa7d88109be0f05d734e7864b16aac6b9f625d11a5a5464'
+        '882ac0662da2c269282c973146de774ad66f6f8975538b65a3503e459f0056799cd94eadbd46abf2cf5308d5f79d9c44c0a92b5a7764591856b6e96e2a5134ba'
+        'a6e83d46bb88914380cb63059677e73bb2bfc91da738eb5bbac1c2340011607f9192a88c070cac24b3432adb93caf93a8abd7a3cfa565968e822d5f7ad378ed7'
+        'ff2b7491d744f26a46bbd70719baa99a65e530920575e172dbc2f117412566050d4a51da9a94baa36613955412dfee2f118ea552fd71458b115028176ce0da8b')
 
 prepare() {
   cd ffmpeg
@@ -183,6 +190,11 @@ prepare() {
   git apply -3 ../ffmpeg-first-packet-headers.patch
   git apply -3 ../ffmpeg-v4l2-early-eof.patch
   git apply -3 ../ffmpeg-v4l2-output-color.patch
+
+  # FFmpeg master: renegotiate the hardware decoder when an AV1 sequence gets larger
+  git apply -3 ../ffmpeg-av1dec-move-frame-unref.patch
+  git apply -3 ../ffmpeg-av1dec-drop-old-references.patch
+  git apply -3 ../ffmpeg-av1dec-larger-frame-size.patch
 }
 
 build() {

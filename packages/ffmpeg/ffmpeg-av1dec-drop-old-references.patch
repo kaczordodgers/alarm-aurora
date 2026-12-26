@@ -1,0 +1,32 @@
+From 2b243637073005392addd735fdef1873d76cfbc1 Mon Sep 17 00:00:00 2001
+From: Marcos Ashton Iglesias <marcosashiglesias@gmail.com>
+Date: Wed, 11 Nov 2026 13:58:40 +0000
+Subject: [PATCH] avcodec/av1dec: drop the references when the hwaccel is
+ renegotiated
+
+They belong to the previous hwaccel and the key frame that starts the new
+sequence refreshes every slot anyway, so drop them before ff_get_format().
+That keeps Vulkan from submitting ref[0] as a slot the new session doesn't
+know (VUID-vkCmdBeginVideoCodingKHR-slotIndex-07239) and lets NVDEC free the
+old decoder before it creates the new one.
+
+Signed-off-by: Marcos Ashton Iglesias <marcosashiglesias@gmail.com>
+---
+ libavcodec/av1dec.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/libavcodec/av1dec.c b/libavcodec/av1dec.c
+index bd41f231cdb0d..f2c6208821230 100644
+--- a/libavcodec/av1dec.c
++++ b/libavcodec/av1dec.c
+@@ -718,6 +718,10 @@ static int get_pixel_format(AVCodecContext *avctx)
+                 return 1;
+             }
+ 
++    /* the old references can't be used with a new hwaccel */
++    for (int i = 0; i < FF_ARRAY_ELEMS(s->ref); i++)
++        av1_frame_unref(&s->ref[i]);
++
+     ret = ff_get_format(avctx, pix_fmts);
+ 
+     /**

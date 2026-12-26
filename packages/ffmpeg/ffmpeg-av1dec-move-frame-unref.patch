@@ -1,0 +1,57 @@
+From 2930b1efebf3bd6b730dbd14382d15a127896e9f Mon Sep 17 00:00:00 2001
+From: Marcos Ashton Iglesias <marcosashiglesias@gmail.com>
+Date: Mon, 21 Dec 2026 18:39:07 +0100
+Subject: [PATCH] avcodec/av1dec: move av1_frame_unref() above
+ get_pixel_format()
+
+get_pixel_format() calls it in the next commit.
+
+Signed-off-by: Marcos Ashton Iglesias <marcosashiglesias@gmail.com>
+---
+ libavcodec/av1dec.c | 26 +++++++++++++-------------
+ 1 file changed, 13 insertions(+), 13 deletions(-)
+
+diff --git a/libavcodec/av1dec.c b/libavcodec/av1dec.c
+index e6512cd004d6a..bd41f231cdb0d 100644
+--- a/libavcodec/av1dec.c
++++ b/libavcodec/av1dec.c
+@@ -536,6 +536,19 @@ static enum AVPixelFormat get_sw_pixel_format(void *logctx,
+     return pix_fmt;
+ }
+ 
++static void av1_frame_unref(AV1Frame *f)
++{
++    av_refstruct_unref(&f->hwaccel_picture_private);
++    ff_progress_frame_unref(&f->pf);
++    av_refstruct_unref(&f->header_ref);
++    f->raw_frame_header = NULL;
++    f->spatial_id = f->temporal_id = 0;
++    memset(f->skip_mode_frame_idx, 0,
++           2 * sizeof(uint8_t));
++    memset(&f->film_grain, 0, sizeof(f->film_grain));
++    f->coded_lossless = 0;
++}
++
+ static int get_pixel_format(AVCodecContext *avctx)
+ {
+     AV1DecContext *s = avctx->priv_data;
+@@ -728,19 +741,6 @@ static int get_pixel_format(AVCodecContext *avctx)
+     return 0;
+ }
+ 
+-static void av1_frame_unref(AV1Frame *f)
+-{
+-    av_refstruct_unref(&f->hwaccel_picture_private);
+-    ff_progress_frame_unref(&f->pf);
+-    av_refstruct_unref(&f->header_ref);
+-    f->raw_frame_header = NULL;
+-    f->spatial_id = f->temporal_id = 0;
+-    memset(f->skip_mode_frame_idx, 0,
+-           2 * sizeof(uint8_t));
+-    memset(&f->film_grain, 0, sizeof(f->film_grain));
+-    f->coded_lossless = 0;
+-}
+-
+ static void av1_frame_replace(AV1Frame *dst, const AV1Frame *src)
+ {
+     av_assert1(dst != src);
