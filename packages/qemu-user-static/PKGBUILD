@@ -4,14 +4,18 @@
 #
 # The qemu-user-static and qemu-user-static-binfmt packages of Arch Linux's
 # qemu recipe (archlinux/packaging/packages/qemu, 11.1.3-1), built on their own
-# for aarch64 with three linux-user patches that x86-64 programs need, the same
+# for aarch64 with five linux-user patches that x86-64 programs need, the same
 # files as in omacom/omarchy-pkgs:
 #   1000 keeps 64-bit guest mappings inside the guest's 47 bits (the host placed
 #        them above 2^47, which x86-64 code takes for kernel addresses);
 #   1001 passes Linux AIO (io_setup and friends) through to the host;
 #   1002 is upstream qemu 586284af4c2c (in 11.2): sigcontext.trapno carries the
-#        real trap number instead of -1. Drop it on 11.2.
-# SQL Server 2022 needs all three.
+#        real trap number instead of -1. Drop it on 11.2;
+#   1005 keeps MADV_DONTNEED on a 4K guest page from dropping its neighbours in
+#        a 16K host page;
+#   1006 keeps MAP_FIXED_NOREPLACE, and so brk(), off guest pages in use there.
+# SQL Server 2022 needs the first three. 1005 and 1006 matter where a container
+# keeps 16K pages: Podman and docker build don't go through containerd.
 # qemu-user-static-binfmt also runs containerd under userpages 4k when the
 # kernel allows it, so container images built for 4 KiB pages map; see
 # containerd-user4k.conf.
@@ -53,6 +57,8 @@ source=(
   1000-linux-user-keep-64-bit-guest-mappings-inside-the-guest.patch
   1001-linux-user-pass-Linux-AIO-through-to-the-host.patch
   1002-linux-user-i386-report-the-real-trap-number-in-sigcontext.patch
+  1005-linux-user-drop-only-the-pages-madvise-names.patch
+  1006-linux-user-keep-MAP_FIXED_NOREPLACE-off-pages-in-use.patch
   containerd-user4k.conf
 )
 # The tarball's detached signature verifies with Michael Roth's key
@@ -61,6 +67,8 @@ sha256sums=('5a8289c7940dc77d3873c81a6c29ba3afe1446fc9d36e77fa1658cdbecb84b22'
             '9e25b327dbbf65c78047d23c4d3862da8b6879a9f823ed216c804272e62556ed'
             '3f0b57576e0546b91657fe0c45a81e4349ed133049bdaa84d158e7c4f8ad0139'
             'ea2a082d0c096dea17722701560caf8f186181a04dee5f0ba6e9903190fdd246'
+            '5efdb1635eb0eff280c1e71e52e44d43cc11ce42a5a59a9d077bf7b157ec37d5'
+            '8def6f11a8110d658fad3f824e917bf55be47e64d04d5f5423259d9585fa11a7'
             'f64a7e604d578eeef05412ed892826d41647dfe8aa2252351977ec0baf1aeabe')
 
 prepare() {
