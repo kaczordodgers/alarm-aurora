@@ -6,36 +6,43 @@ goes to rest when another finger lands. A resting contact is left out of
 clickfinger, so pointing with one finger, stopping, putting down a second and
 pressing gives a left click. Without the Apple patches it is a right click.
 
-Count it, unless its position says thumb: below the thumb line with a finger
-above it, or above the line with only a thumb below. Pointing, tapping and
-gestures keep leaving it out.
+Count it, unless it looks like a thumb: 14 mm wide or more, below the thumb
+line with a finger above it, or above the line with only a thumb below. A
+resting contact more than 25 mm above or below the only other one gives a
+left click, as thumb detection does for contacts that do not rest. Pointing,
+tapping and gestures keep leaving it out.
 
 Signed-off-by: kaczordodgers <336236323+kaczordodgers@users.noreply.github.com>
 ---
- src/evdev-mt-touchpad-buttons.c | 35 +++++++++++++++++++++++++++++++----
- test/test-touchpad.c            | 41 +++++++++++++++++++++++++++++++++++++++++
- 2 files changed, 72 insertions(+), 4 deletions(-)
+ src/evdev-mt-touchpad-buttons.c | 45 +++++++++++++++++++++++++++++++++++++----
+ test/test-touchpad.c            | 43 +++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 84 insertions(+), 4 deletions(-)
 
 diff --git a/src/evdev-mt-touchpad-buttons.c b/src/evdev-mt-touchpad-buttons.c
-index 8a51b3e..1dacd91 100644
+index 8a51b3e..192ee4a 100644
 --- a/src/evdev-mt-touchpad-buttons.c
 +++ b/src/evdev-mt-touchpad-buttons.c
-@@ -1068,6 +1068,35 @@ tp_post_physical_buttons(struct tp_dispatch *tp, usec_t time)
+@@ -1068,6 +1068,40 @@ tp_post_physical_buttons(struct tp_dispatch *tp, usec_t time)
  	return 0;
  }
  
 +/* A finger that lay still while another one landed is resting: it no longer
-+ * takes part in pointing or gestures. For a click it still counts, unless its
-+ * position says thumb: below the thumb line with a finger above it, or above
-+ * the line with nothing but a thumb below. */
++ * takes part in pointing or gestures. For a click it still counts, unless it
++ * is as wide as a flat thumb or its position says thumb: below the thumb line
++ * with a finger above it, or above the line with nothing but a thumb below. */
 +static bool
 +tp_apple_rest_counts_for_click(const struct tp_dispatch *tp,
 +			       const struct tp_touch *rest)
 +{
 +	const struct tp_touch *t;
 +	unsigned int above = 0;
++	int res = tp->palm.apple_tool_res;
 +
 +	if (!tp->palm.check_apple_landing || rest->apple.role != APPLE_RESTING)
++		return false;
++
++	/* 14 mm: recorded fingertips are narrower, flat thumbs wider */
++	if (rest->width_major >= (res > 0 ? 14 * res : 2800))
 +		return false;
 +
 +	tp_for_each_touch(tp, t) {
@@ -56,7 +63,7 @@ index 8a51b3e..1dacd91 100644
  static inline bool
  tp_clickfinger_within_distance(struct tp_dispatch *tp,
  			       struct tp_touch *t1,
-@@ -1081,9 +1110,6 @@ tp_clickfinger_within_distance(struct tp_dispatch *tp,
+@@ -1081,9 +1115,6 @@ tp_clickfinger_within_distance(struct tp_dispatch *tp,
  	if (!t1 || !t2)
  		return 0;
  
@@ -66,7 +73,19 @@ index 8a51b3e..1dacd91 100644
  	x = abs(t1->point.x - t2->point.x);
  	y = abs(t1->point.y - t2->point.y);
  
-@@ -1138,7 +1164,8 @@ tp_clickfinger_set_button(struct tp_dispatch *tp)
+@@ -1092,6 +1123,11 @@ tp_clickfinger_within_distance(struct tp_dispatch *tp,
+ 	x /= xres;
+ 	y /= yres;
+ 
++	/* Thumb detection sets 25mm vertically but skips resting contacts */
++	if (tp->palm.check_apple_landing && y > 25 &&
++	    (t1->apple.role == APPLE_RESTING || t2->apple.role == APPLE_RESTING))
++		goto out;
++
+ 	/* maximum horiz spread is 40mm horiz, 30mm vert, anything wider
+ 	 * than that is probably a gesture. */
+ 	if (x > 40 || y > 30)
+@@ -1138,7 +1174,8 @@ tp_clickfinger_set_button(struct tp_dispatch *tp)
  		if (t->state != TOUCH_BEGIN && t->state != TOUCH_UPDATE)
  			continue;
  
@@ -77,15 +96,15 @@ index 8a51b3e..1dacd91 100644
  
  		if (t->palm.state != PALM_NONE)
 diff --git a/test/test-touchpad.c b/test/test-touchpad.c
-index 1a4e0a2..48768aa 100644
+index 1a4e0a2..d1e3a83 100644
 --- a/test/test-touchpad.c
 +++ b/test/test-touchpad.c
-@@ -6612,6 +6612,46 @@ START_TEST(touchpad_apple_rest_rejoin)
+@@ -6612,6 +6612,48 @@ START_TEST(touchpad_apple_rest_rejoin)
  }
  END_TEST
  
 +/* A finger that pointed, stopped and got company is still one of the
-+ * fingers of a click. Only a thumb below the others is not. */
++ * fingers of a click. A thumb below the others or a wide one is not. */
 +START_TEST(touchpad_apple_rest_click)
 +{
 +	struct litest_device *pad = apple_replacement_pad(_i);
@@ -98,6 +117,8 @@ index 1a4e0a2..48768aa 100644
 +		{ 45, 92, 1800, 60, 89, BTN_RIGHT }, /* both low */
 +		{ 45, 89, 1800, 52, 68, BTN_LEFT },  /* thumb, then finger */
 +		{ 52, 68, 2200, 45, 89, BTN_LEFT },  /* finger, then thumb */
++		{ 45, 78, 3000, 52, 58, BTN_LEFT },  /* flat thumb higher up */
++		{ 45, 67, 2200, 60, 29, BTN_LEFT },  /* too far apart */
 +	};
 +
 +	litest_enable_clickfinger(pad);
@@ -127,7 +148,7 @@ index 1a4e0a2..48768aa 100644
  START_TEST(touchpad_apple_rest_drag)
  {
  	struct litest_device *pad = apple_typing_pad(true);
-@@ -9483,6 +9523,7 @@ TEST_COLLECTION(touchpad_dwt)
+@@ -9483,6 +9525,7 @@ TEST_COLLECTION(touchpad_dwt)
  	litest_add_ranged_no_device(touchpad_apple_replace_hold, &profiles);
  	litest_add_ranged_no_device(touchpad_apple_replace_scroll, &profiles);
  	litest_add_ranged_no_device(touchpad_apple_replace_scroll_reuse, &profiles);
