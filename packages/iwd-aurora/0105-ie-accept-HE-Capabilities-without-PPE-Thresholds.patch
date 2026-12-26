@@ -1,0 +1,85 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: kaczordodgers <336236323+kaczordodgers@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 22:03:58 +0100
+Subject: [PATCH] ie: accept HE Capabilities without PPE Thresholds
+
+ie_tlv_iter_next() leaves the extension tag out of the length, but
+ie_validate_he_capabilities() counts it. An access point that sends no PPE
+Thresholds has an element of 21 bytes, or 25 with 160 MHz and 29 with
+80+80 MHz. All three are one byte below the limits, so iwd logs "invalid HE
+capabilities" and estimates the data rate without HE: from VHT on 5 GHz, and
+from the legacy rates (at most 54 Mbit/s) on 6 GHz. It then ranks a good
+access point below a slower one.
+
+Lower the limits by one. band_estimate_he_rx_rate() reads up to byte 21, 25
+and 29, so it stays within the element. The unit test handed over the length
+with the tag and could not see this; let it use the length that the parser
+gives, and check that one byte less is still refused.
+
+Fixes: 53988a728533 ("ie: add validation for HE Capabilities element")
+Signed-off-by: kaczordodgers <336236323+kaczordodgers@users.noreply.github.com>
+---
+ src/ie.c         | 9 ++++++---
+ unit/test-band.c | 5 ++++-
+ 2 files changed, 10 insertions(+), 4 deletions(-)
+
+diff --git a/src/ie.c b/src/ie.c
+index 8992241..9653ce5 100644
+--- a/src/ie.c
++++ b/src/ie.c
+@@ -2701,6 +2701,9 @@ int ie_parse_oci(const void *data, size_t len, const uint8_t **oci)
+  *  - B2 is only set if B1 is set
+  *  - B3 is only set if B2 is set (and in turn, B1 is set)
+  *  - The IE length supports B2 and B3 MCS sets
++ *
++ * As in struct ie_tlv_iter, @data and @len leave out the extension tag. The
++ * PPE Thresholds after the MCS sets are optional.
+  */
+ bool ie_validate_he_capabilities(const void *data, size_t len)
+ {
+@@ -2711,7 +2714,7 @@ bool ie_validate_he_capabilities(const void *data, size_t len)
+ 	bool width_160;
+ 	bool width_80p80;
+ 
+-	if (len < 22)
++	if (len < 21)
+ 		return false;
+ 
+ 	width_set = bit_field((ptr + 6)[0], 1, 7);
+@@ -2729,14 +2732,14 @@ bool ie_validate_he_capabilities(const void *data, size_t len)
+ 	width_160 = test_bit(&width_set, 2);
+ 
+ 	/* Ensure B1 is set, not B0, and the length includes this MCS table */
+-	if (width_160 && (!width_40_80 || freq_2_4 || len < 26))
++	if (width_160 && (!width_40_80 || freq_2_4 || len < 25))
+ 		return false;
+ 
+ 	/* B3 indicates support for 80+80Mhz MCS table */
+ 	width_80p80 = test_bit(&width_set, 3);
+ 
+ 	/* Ensure B2 is set, not B0, and the length includes this MCS table */
+-	if (width_80p80 && (!width_160 || freq_2_4 || len < 30))
++	if (width_80p80 && (!width_160 || freq_2_4 || len < 29))
+ 		return false;
+ 
+ 	return true;
+diff --git a/unit/test-band.c b/unit/test-band.c
+index edf1e02..f9eeb91 100644
+--- a/unit/test-band.c
++++ b/unit/test-band.c
+@@ -494,8 +494,11 @@ static void band_test_he(const void *data)
+ 	l_queue_push_tail(band->he_capabilities,
+ 				(void*)&(he_data->capabilities));
+ 
++	/* As ie_tlv_iter_next() does, leave the extension tag out of the length */
+ 	assert(ie_validate_he_capabilities(he_data->he_capabilities + 2,
+-					he_data->he_capabilities[0]));
++					he_data->he_capabilities[0] - 1));
++	assert(!ie_validate_he_capabilities(he_data->he_capabilities + 2,
++					he_data->he_capabilities[0] - 2));
+ 
+ 	ret = band_estimate_he_rx_rate(band, he_data->he_capabilities + 2,
+ 					he_data->rssi, &rate);
+-- 
+2.98.0
+
