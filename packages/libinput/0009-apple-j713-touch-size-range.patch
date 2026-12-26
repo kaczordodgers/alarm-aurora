@@ -1,10 +1,11 @@
 From: kaczordodgers <336236323+kaczordodgers@users.noreply.github.com>
 Subject: [PATCH] quirks: lower AttrTouchSizeRange to 20:10 on Apple MacBook Air M4 (J713)
 
-The trackpad of the 13" M4 MacBook Air is the same HID device (05AC:035B)
-as the 13" M5 one's, and t8132-j713.dts also has apple,touch-states: the
+The trackpad controller of the 13" M4 MacBook Air is of the 13" M5 one's
+family (C1FD1), and t8132-j713.dts also has apple,touch-states: the
 kernel drops hovering contacts by the firmware's own touch state. Use the
-J813's range here too, so that libinput does not drop light touches.
+J813's range here too, so that libinput does not drop light touches. The
+value is the J813's, touch sizes on a J713 were not measured.
 
 Signed-off-by: kaczordodgers <336236323+kaczordodgers@users.noreply.github.com>
 ---
