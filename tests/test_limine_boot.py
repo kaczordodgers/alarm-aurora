@@ -1066,6 +1066,14 @@ class PackageTests(unittest.TestCase):
         self.assertIn('ExecStart=/usr/lib/aurora/aurora-limine-migrate --confirm',
                       (BOOT / 'aurora-limine-confirm.service').read_text())
 
+    def test_confirm_waits_for_the_stage2_commit(self):
+        # --confirm runs fsck.vfat on the ESP while the commit may have it mounted elsewhere and be writing.
+        after = [name for line in (BOOT / 'aurora-limine-confirm.service').read_text().splitlines()
+                 if line.startswith('After=') for name in line[len('After='):].split()]
+        self.assertIn('multi-user.target', after)
+        self.assertIn('aurora-stage2-commit.service', after)
+        self.assertTrue((BOOT.parent / 'update-aura/aurora-stage2-commit.service').is_file())
+
 
     def test_mte_dropin_silent_without_dt_and_gates_only_t8142(self):
         cfg = BOOT / '45-aurora-mte.cfg'

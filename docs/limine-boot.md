@@ -80,7 +80,8 @@ as it was.
    On the next boot GRUB sets the one-shot to 0 on the ESP it was started from, reads it back, and only then
    chainloads Limine. If the write or the load fails, GRUB goes on to its own menu. If Limine or its kernel hangs,
    the boot after a reset is GRUB. The block is on the ESP because GRUB cannot write to btrfs files.
-2. **Confirm** (`--confirm`, run by the unit after `multi-user.target` on the next boot). If that boot came
+2. **Confirm** (`--confirm`, run by the unit after `multi-user.target` on the next boot, and after
+   `aurora-stage2-commit.service`, which writes to the same ESP). If that boot came
    through Limine (`LoaderEntrySelected`, vendor GUID `4a67b082-0a4c-41cf-b6c7-440b29bb8c4f`, is in
    `/sys/firmware/efi/efivars`): GRUB is copied to `EFI/grub/grubaa64.efi`, the menu's GRUB entry is pointed at
    it, and Limine is staged beside `EFI/BOOT/BOOTAA64.EFI` and renamed over it. If not, GRUB stays the

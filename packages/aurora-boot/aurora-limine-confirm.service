@@ -3,7 +3,9 @@ Description=Finish the move from GRUB to Limine after its first boot
 Documentation=https://github.com/aurora-silicon/alarm-aurora/blob/main/docs/limine-boot.md
 # Enabled by aurora-limine-migrate for the boot after it stages the move, disabled again by --confirm.
 # Ordered after multi-user.target: only a boot that got that far makes Limine the loader.
-After=multi-user.target
+# Also after the Stage 2 commit: --confirm ends with fsck.vfat on the ESP, and the commit writes to the same
+# partition through a mount of its own that unmounting /boot/efi does not end.
+After=multi-user.target aurora-stage2-commit.service
 RequiresMountsFor=/boot/efi
 
 [Service]
