@@ -6,10 +6,12 @@ Checks every critical Apple Silicon boot module (NVMe + keyboard) that exists
 as a loadable module under /usr/lib/modules/<kver>:
   1. Present inside the initrd under usr/lib/modules/<kver>/ or lib/modules/<kver>/.
   2. Decompressed bytes match the installed module in /usr/lib/modules/<kver>/.
-  3. If signed and the kernel's own (under kernel/, so no DKMS build), the
-     module's signing key ID (modinfo -F sig_key) is embedded in
+  3. If signed, the module's signing key ID (modinfo -F sig_key) is embedded in
      the (decompressed) kernel image, proving the initrd and vmlinuz came from
      the same kernel build (same BTF / module signing key).
+     A module outside kernel/, such as a DKMS build, has a key of its own or no
+     signature. That is an error only where Secure Boot or module.sig_enforce
+     keeps such a module from loading.
 
 When a mismatch is found and --rebuild is given, rebuilds the initrd once,
 prints what happened, and re-verifies.
@@ -32,6 +34,8 @@ import subprocess
 import sys
 import tempfile
 
+LOCKDOWN = Path("/sys/kernel/security/lockdown")
+SIG_ENFORCE = Path("/sys/module/module/parameters/sig_enforce")
 CRITICAL_MODULES = (
     "nvme-apple",
     "apple-mailbox",
@@ -218,6 +222,21 @@ def _find_installed_modules(modules_dir: Path, targets: tuple[str, ...]) -> dict
     return found
 
 
+def _foreign_modules_refused() -> bool:
+    """Whether this system loads only modules signed with the kernel's key.
+
+    Secure Boot (lockdown) and the command line set this for the whole system, so the running
+    kernel also answers for the one just installed.
+    """
+    for path, off in ((LOCKDOWN, "[none]"), (SIG_ENFORCE, "N")):
+        try:
+            if off not in path.read_text():
+                return True
+        except OSError:
+            pass  # a kernel without this feature
+    return False
+
+
 def _modinfo_field(ko_bytes: bytes, td: Path, name: str, field: str) -> str:
     p = td / name
     if not p.exists():
@@ -269,9 +288,12 @@ def check_pair(kver: str, vmlinuz: Path, initrd: Path, modules_dir: Path, target
             vm = _modinfo_field(in_ko, td, f"{mod}.ko", "vermagic")
             if vm and not vm.startswith(f"{kver} "):
                 errors.append(f"{mod} in {initrd} has vermagic {vm.split()[0]!r}, expected {kver!r}")
-            if not disk_path.is_relative_to(modules_dir / "kernel"):
-                continue  # DKMS signs with a key of its own
+            foreign = not disk_path.is_relative_to(modules_dir / "kernel")
+            if foreign and not _foreign_modules_refused():
+                continue  # DKMS signs with a key of its own, or not at all
             sk = _modinfo_field(in_ko, td, f"{mod}.ko", "sig_key")
+            if foreign and not sk:
+                errors.append(f"{mod} in {initrd} is not signed, and this system refuses such modules")
             if sk:
                 try:
                     raw_sk = bytes.fromhex(sk.replace(":", ""))

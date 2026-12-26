@@ -12,7 +12,9 @@ import struct
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / "packages/aurora-boot/aurora-initrd-check"
 
@@ -184,14 +186,44 @@ class AuroraInitrdCheckTests(unittest.TestCase):
         self.assertEqual(res.returncode, 1, res.stderr)
         self.assertIn("missing dockchannel-hid", res.stderr)
 
-    def test_dkms_build_may_have_its_own_signing_key(self):
-        env = self._signed_env()  # the key is absent from vmlinuz
+    def _check_dkms_keyboard(self, env: dict[str, str], lockdown: str | None, sig_enforce: str | None) -> list[str]:
+        """Check an initrd whose keyboard driver is a DKMS build, on a system in the given state."""
         dkms = self._add_dkms_keyboard()
         (self.mods / "nvme-apple.ko").unlink()
         self._write_modules_dep("updates/dkms/dockchannel-hid.ko")
         self._write_initrd(None, dkms)
-        res = self._run(env_override=env)
-        self.assertEqual((res.returncode, res.stderr), (0, ""))
+        checker = types.ModuleType("aurora_initrd_check")
+        exec(compile(SCRIPT.read_text(), str(SCRIPT), "exec"), checker.__dict__)
+        for name, state in (("LOCKDOWN", lockdown), ("SIG_ENFORCE", sig_enforce)):
+            path = self.base / name
+            if state is not None:
+                path.write_text(state + "\n")
+            setattr(checker, name, path)
+        with mock.patch.dict(os.environ, env):
+            return checker.check_pair(self.kver, self.vmlinuz, self.initrd, self.base / "modules" / self.kver,
+                                      checker.CRITICAL_MODULES)
+
+    def test_dkms_build_may_have_its_own_signing_key(self):
+        env = self._signed_env()  # the key is absent from vmlinuz
+        self.assertEqual(self._check_dkms_keyboard(env, "[none] integrity confidentiality", "N"), [])
+
+    def test_dkms_build_passes_on_a_kernel_without_lockdown(self):
+        self.assertEqual(self._check_dkms_keyboard(self._signed_env(), None, None), [])
+
+    def test_dkms_key_is_refused_under_lockdown(self):
+        errors = self._check_dkms_keyboard(self._signed_env(), "none [integrity] confidentiality", "N")
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("sig_key", errors[0])
+
+    def test_dkms_key_is_refused_when_signatures_are_enforced(self):
+        errors = self._check_dkms_keyboard(self._signed_env(), "[none] integrity confidentiality", "Y")
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("sig_key", errors[0])
+
+    def test_unsigned_dkms_build_is_refused_under_lockdown(self):
+        errors = self._check_dkms_keyboard({}, "none [integrity] confidentiality", "N")
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("is not signed", errors[0])
 
     def test_uki_sig_key_is_looked_for_in_its_kernel_only(self):
         env = self._signed_env()
