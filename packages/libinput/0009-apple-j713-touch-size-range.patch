@@ -1,0 +1,29 @@
+From: kaczordodgers <336236323+kaczordodgers@users.noreply.github.com>
+Subject: [PATCH] quirks: lower AttrTouchSizeRange to 20:10 on Apple MacBook Air M4 (J713)
+
+The trackpad of the 13" M4 MacBook Air is the same HID device (05AC:035B)
+as the 13" M5 one's, and t8132-j713.dts also has apple,touch-states: the
+kernel drops hovering contacts by the firmware's own touch state. Use the
+J813's range here too, so that libinput does not drop light touches.
+
+Signed-off-by: kaczordodgers <336236323+kaczordodgers@users.noreply.github.com>
+---
+ quirks/50-system-apple.quirks | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+--- a/quirks/50-system-apple.quirks
++++ b/quirks/50-system-apple.quirks
+@@ -162,6 +162,13 @@
+ MatchVendor=0x05AC
+ AttrKeyboardIntegration=internal
+ 
++[Apple Laptop Touchpad (MTP, J713)]
++MatchUdevType=touchpad
++MatchName=Apple*MTP*
++MatchVendor=0x05AC
++MatchDeviceTree=*apple,j713*
++AttrTouchSizeRange=20:10
++
+ # The Linux applespi driver currently uses the Synaptics vendor for some reason
+ [Apple Laptop Touchpad (SPI) applespi driver]
+ MatchUdevType=touchpad
