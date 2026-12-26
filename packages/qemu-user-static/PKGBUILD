@@ -14,6 +14,10 @@
 #   1005 keeps MADV_DONTNEED on a 4K guest page from dropping its neighbours in
 #        a 16K host page;
 #   1006 keeps MAP_FIXED_NOREPLACE, and so brk(), off guest pages in use there.
+# 1000 and 1001 come from omacom/omarchy-pkgs#3602 and #3603. They, 1005 and 1006
+# are not in QEMU 11.2.0: drop each one when a release repairs the same fault.
+# Take 1000 only together with 1005: with 1000 alone, MADV_DONTNEED on 16K pages
+# drops the neighbours of a 4K page.
 # SQL Server 2022 needs the first three. 1005 and 1006 matter where a container
 # keeps 16K pages: Podman and docker build don't go through containerd.
 # qemu-user-static-binfmt also runs containerd under userpages 4k when the
