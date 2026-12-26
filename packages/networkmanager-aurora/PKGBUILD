@@ -13,7 +13,7 @@
 pkgname=networkmanager-aurora
 _pkgname=NetworkManager
 pkgver=1.58.1
-pkgrel=7
+pkgrel=8
 pkgdesc='Network connection manager, keeping Wake-on-LAN devices that stay activated across sleep and waiting for iwd scans'
 url='https://networkmanager.dev/'
 arch=('aarch64')
@@ -123,7 +123,7 @@ sha256sums=('262864cfd198123d3e5dbe91937441b97ee9059d6d712e1a5bfbb1c54668d14d'
             'ab8d525a73eb023037e3f2a1f6c145057176befb89bfd0fdfbe07968bb71e7f5'
             'ee1bf902acb123ca9104fdc8ebead779793e146d23f6e0567d482ba17fbe11b3'
             'a8109cc9cb65a7da53a2c3964b6103e4d5d94b31afd4e4d0f557e610b157622e'
-            '0632c559313cca9d4e406f3adaa3f5dd2053a06bcbbc6cb53fc0519a18f94c10')
+            'fd7f7baa5906995d1e3066eec826b637bca4bb788df925d46f881b56d501ddfa')
 
 prepare() {
   cd $_pkgname-$pkgver
