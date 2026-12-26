@@ -119,11 +119,11 @@
   },
   "aurora-bless": {
     "repository": "https://github.com/aurora-silicon/aurora-bless",
-    "commit": "d395240bc16a6ca38567036e0f5ad2829763c6e8",
+    "commit": "a7167a2b2d662b55d66d1290686c7af15e859b6b",
     "version": "0.4.4",
-    "source_url": "https://codeload.github.com/aurora-silicon/aurora-bless/tar.gz/d395240bc16a6ca38567036e0f5ad2829763c6e8",
-    "archive_root": "aurora-bless-d395240bc16a6ca38567036e0f5ad2829763c6e8",
-    "sha256": "287607381c36cb9253a144a1178b9e96c4fa17b27c97c6ae79b501b456f279a6"
+    "source_url": "https://codeload.github.com/aurora-silicon/aurora-bless/tar.gz/a7167a2b2d662b55d66d1290686c7af15e859b6b",
+    "archive_root": "aurora-bless-a7167a2b2d662b55d66d1290686c7af15e859b6b",
+    "sha256": "dcd9ff29890bf365c2080be0e32e21d0564c373d7c4630d46f8e2784186daae5"
   },
   "aurora-neo-platform-config": {
     "repository": "https://github.com/aurora-silicon/aurora-neo-platform-config",
