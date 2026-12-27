@@ -31,6 +31,8 @@ CAP_RELEASE_SECONDS = 30
 CPUFREQ = Path("/sys/devices/system/cpu/cpufreq")
 CAP_STATE = Path("/run/j604-fan-profile/cpu-caps.json")
 CPU_CAPS = {"policy0": (4_464_000, 3_096_000), "policy1": (2_892_000, 2_496_000)}
+# The kernel's fan guard refuses a target with EAGAIN, later kernels with EBUSY.
+GUARD_ERRNOS = (errno.EAGAIN, errno.EBUSY)
 
 
 def read_int(path):
@@ -69,13 +71,20 @@ def cooldown_target(speed, desired, now, hold_until):
     return limit_step(speed, desired), hold_until
 
 
-def release(target):
+def write_target(path, value):
+    """Return whether the kernel took the target; False while it holds the fan."""
     try:
-        write_int(target, 0)
+        write_int(path, value)
     except OSError as error:
-        if error.errno != errno.EAGAIN:
+        if error.errno not in GUARD_ERRNOS:
             raise
-        # A hot guard owns the fan and will return it directly to firmware.
+        return False
+    return True
+
+
+def release(target):
+    # A hot guard owns the fan and will return it directly to firmware.
+    write_target(target, 0)
 
 
 def read_guard_property(name):
@@ -225,15 +234,11 @@ def run():
                             print(f"Holding {speed} RPM for {COOLDOWN_HOLD_SECONDS} seconds before cooldown.",
                                   flush=True)
                     if speed is None or abs(target - speed) >= RPM_DEADBAND or now >= next_refresh:
-                        try:
-                            write_int(target_path, target)
-                        except OSError as error:
-                            if error.errno != errno.EAGAIN:
-                                raise
-                            speed = None
-                        else:
+                        if write_target(target_path, target):
                             speed = target
                             next_refresh = time.clock_gettime(time.CLOCK_BOOTTIME) + REFRESH_SECONDS
+                        else:
+                            speed = None
             time.sleep(1)
     finally:
         try:
